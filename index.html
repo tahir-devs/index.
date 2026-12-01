@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secret Gate — Admin</title>
+<style>
+  :root{
+    --bg: #0f1115;
+    --panel: #161922;
+    --panel-2: #1d212c;
+    --line: #2a2f3d;
+    --text: #e8eaf0;
+    --muted: #8a90a2;
+    --accent: #4fd1b5;
+    --accent-dim: #2b7f6d;
+    --danger: #e4654f;
+    --mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  *{ box-sizing: border-box; }
+  html,body{ height:100%; }
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:var(--sans); -webkit-font-smoothing:antialiased;
+    padding: env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);
+  }
+  .wrap{ max-width: 640px; margin: 0 auto; padding: 28px 18px 60px; }
+  header{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom: 28px; }
+  h1{ font-size: 19px; font-weight: 600; margin:0; letter-spacing: -0.01em; }
+  h1 span{ color: var(--accent); }
+  .sub{ color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .pill{ font-size: 12px; color: var(--muted); border:1px solid var(--line); padding: 4px 10px; border-radius: 100px; background:none; cursor:pointer; }
+  .pill:active{ background: var(--panel-2); }
+
+  .card{ background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px; margin-bottom: 18px; }
+  label{ display:block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  input[type=email], input[type=password], input[type=number]{
+    width:100%; background: var(--panel-2); border:1px solid var(--line); color: var(--text);
+    padding: 12px 14px; border-radius: 10px; font-size: 15px; margin-bottom: 14px;
+  }
+  input:focus{ outline: 2px solid var(--accent); outline-offset: 1px; }
+  button.primary{
+    width:100%; background: var(--accent); color:#06231c; border:none; font-weight: 600;
+    padding: 13px 14px; border-radius: 10px; font-size: 15px; cursor:pointer;
+  }
+  button.primary:disabled{ opacity: 0.5; }
+  button.primary:active{ background: var(--accent-dim); }
+  button.secondary{
+    background: var(--panel-2); color: var(--text); border:1px solid var(--line);
+    padding: 11px 14px; border-radius: 10px; font-size: 14px; cursor:pointer;
+  }
+  .row{ display:flex; gap:10px; }
+  .row > *{ flex:1; }
+  .error{ color: var(--danger); font-size: 13px; margin-top: 2px; min-height: 18px; }
+  .hint{ color: var(--muted); font-size: 12px; margin-top: -6px; margin-bottom: 14px; }
+
+  .bulk-row{ display:flex; gap: 10px; align-items:flex-end; }
+  .bulk-row input{ margin-bottom:0; }
+  .bulk-row > div:first-child{ width: 90px; }
+
+  .list{ border-top: 1px solid var(--line); }
+  .item{ display:flex; align-items:center; justify-content:space-between; padding: 12px 0; border-bottom: 1px solid var(--line); gap: 12px; }
+  .item.used .code{ color: var(--muted); text-decoration: line-through; }
+  .code{ font-family: var(--mono); font-size: 16px; letter-spacing: 0.04em; }
+  .meta{ font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .copy-btn{ flex-shrink:0; background: var(--panel-2); color: var(--accent); border:1px solid var(--accent-dim);
+    padding: 7px 12px; border-radius: 8px; font-size: 12px; cursor:pointer; }
+  .copy-btn.copied{ color: var(--text); border-color: var(--line); }
+
+  .toolbar{ display:flex; justify-content:space-between; align-items:center; margin: 18px 0 8px; }
+  .toolbar .count{ font-size: 12px; color: var(--muted); }
+  .empty{ color: var(--muted); font-size: 13px; text-align:center; padding: 24px 0; }
+
+  #app{ display:none; }
+  #login{ display:block; }
+  #login.hidden, #app.hidden{ display:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>secret<span>gate</span></h1>
+      <div class="sub">Generate one-time activation codes</div>
+    </div>
+    <button class="pill" id="logoutBtn" style="display:none;">Sign out</button>
+  </header>
+
+  <div id="login">
+    <div class="card">
+      <label for="email">Admin email</label>
+      <input type="email" id="email" autocomplete="username">
+      <label for="password">Password</label>
+      <input type="password" id="password" autocomplete="current-password">
+      <button class="primary" id="loginBtn">Sign in</button>
+      <div class="error" id="loginError"></div>
+    </div>
+  </div>
+
+  <div id="app">
+    <div class="card">
+      <button class="primary" id="genOneBtn">Generate one code</button>
+      <div class="error" id="genError"></div>
+    </div>
+
+    <div class="card">
+      <label for="bulkCount">Bulk generate</label>
+      <div class="bulk-row">
+        <div><input type="number" id="bulkCount" value="10" min="1" max="400"></div>
+        <button class="secondary" id="genBulkBtn" style="flex:1;">Generate codes</button>
+      </div>
+      <div class="hint">Up to 400 at a time. Each one costs one database write.</div>
+    </div>
+
+    <div class="toolbar">
+      <div class="count" id="countLabel">0 codes this session</div>
+      <button class="secondary" id="copyAllBtn">Copy all unused</button>
+    </div>
+
+    <div class="list" id="list"></div>
+    <div class="empty" id="emptyMsg">No codes generated yet this session.</div>
+  </div>
+
+</div>
+
+<script>
+// ---- Fill in once ----
+const FIREBASE_API_KEY = "AIzaSyCQlqo3435D-Wa_GxZGG27NctkYaqVICJc";
+const PROJECT_ID = "taskxc-36a75";
+// ----------------------
+
+const AUTH_BASE = "https://identitytoolkit.googleapis.com/v1/accounts";
+const FS_BASE = `https://firestore.googleapis.com/v1/projects/${PROJECT_ID}/databases/(default)/documents`;
+
+let idToken = sessionStorage.getItem("gate_idtoken") || null;
+let generated = []; // {secret, hash, used}
+
+const $ = (id) => document.getElementById(id);
+
+function showApp() {
+  $("login").classList.add("hidden");
+  $("app").style.display = "block";
+  $("logoutBtn").style.display = "inline-block";
+}
+function showLogin() {
+  $("app").style.display = "none";
+  $("login").classList.remove("hidden");
+  $("logoutBtn").style.display = "none";
+}
+
+if (idToken) showApp(); else showLogin();
+
+$("loginBtn").addEventListener("click", async () => {
+  const email = $("email").value.trim();
+  const password = $("password").value;
+  $("loginError").textContent = "";
+  $("loginBtn").disabled = true;
+  $("loginBtn").textContent = "Signing in…";
+  try {
+    const res = await fetch(`${AUTH_BASE}:signInWithPassword?key=${FIREBASE_API_KEY}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password, returnSecureToken: true })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error?.message || "Login failed");
+    idToken = data.idToken;
+    sessionStorage.setItem("gate_idtoken", idToken);
+    showApp();
+  } catch (e) {
+    $("loginError").textContent = e.message;
+  } finally {
+    $("loginBtn").disabled = false;
+    $("loginBtn").textContent = "Sign in";
+  }
+});
+
+$("logoutBtn").addEventListener("click", () => {
+  idToken = null;
+  sessionStorage.removeItem("gate_idtoken");
+  generated = [];
+  render();
+  showLogin();
+});
+
+// ---- secret generation ----
+const LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz";
+const DIGITS = "23456789";
+const SYMBOLS = "!@#$%^&*-_=+?";
+
+function randChar(set) {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return set[arr[0] % set.length];
+}
+
+function generateSecret(length = 6) {
+  const all = LETTERS + DIGITS + SYMBOLS;
+  const chars = [randChar(LETTERS), randChar(DIGITS), randChar(SYMBOLS)];
+  while (chars.length < length) chars.push(randChar(all));
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join("");
+}
+
+async function sha256Hex(str) {
+  const enc = new TextEncoder().encode(str);
+  const buf = await crypto.subtle.digest("SHA-256", enc);
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+// ---- Firestore writes via REST commit ----
+async function commitWrites(items) {
+  const writes = items.map(it => ({
+    update: {
+      name: `projects/${PROJECT_ID}/databases/(default)/documents/secrets/${it.hash}`,
+      fields: {
+        used: { booleanValue: false },
+        createdAt: { timestampValue: new Date().toISOString() }
+      }
+    },
+    currentDocument: { exists: false }
+  }));
+
+  const res = await fetch(`${FS_BASE}:commit`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${idToken}`
+    },
+    body: JSON.stringify({ writes })
+  });
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error?.message || `Write failed (${res.status})`);
+  }
+}
+
+async function generateAndSave(count) {
+  const batch = [];
+  for (let i = 0; i < count; i++) {
+    const secret = generateSecret(6);
+    const hash = await sha256Hex(secret);
+    batch.push({ secret, hash, used: false });
+  }
+  // Firestore commit limit is 500 writes; stay safely under it.
+  for (let i = 0; i < batch.length; i += 400) {
+    await commitWrites(batch.slice(i, i + 400));
+  }
+  generated = [...batch, ...generated];
+  render();
+}
+
+$("genOneBtn").addEventListener("click", async () => {
+  $("genError").textContent = "";
+  $("genOneBtn").disabled = true;
+  $("genOneBtn").textContent = "Generating…";
+  try {
+    await generateAndSave(1);
+  } catch (e) {
+    $("genError").textContent = e.message;
+  } finally {
+    $("genOneBtn").disabled = false;
+    $("genOneBtn").textContent = "Generate one code";
+  }
+});
+
+$("genBulkBtn").addEventListener("click", async () => {
+  const n = Math.max(1, Math.min(400, parseInt($("bulkCount").value || "0", 10)));
+  $("genError").textContent = "";
+  $("genBulkBtn").disabled = true;
+  $("genBulkBtn").textContent = "Generating…";
+  try {
+    await generateAndSave(n);
+  } catch (e) {
+    $("genError").textContent = e.message;
+  } finally {
+    $("genBulkBtn").disabled = false;
+    $("genBulkBtn").textContent = "Generate codes";
+  }
+});
+
+$("copyAllBtn").addEventListener("click", async () => {
+  const text = generated.filter(g => !g.used).map(g => g.secret).join("\n");
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    $("copyAllBtn").textContent = "Copied!";
+    setTimeout(() => $("copyAllBtn").textContent = "Copy all unused", 1200);
+  } catch (e) {}
+});
+
+function render() {
+  const list = $("list");
+  list.innerHTML = "";
+  $("countLabel").textContent = `${generated.length} code${generated.length === 1 ? "" : "s"} this session`;
+  $("emptyMsg").style.display = generated.length ? "none" : "block";
+
+  generated.forEach((g, idx) => {
+    const row = document.createElement("div");
+    row.className = "item";
+    row.innerHTML = `
+      <div>
+        <div class="code">${g.secret}</div>
+        <div class="meta">just now</div>
+      </div>
+      <button class="copy-btn" data-idx="${idx}">Copy</button>
+    `;
+    list.appendChild(row);
+  });
+
+  list.querySelectorAll(".copy-btn").forEach(btn => {
+    btn.addEventListener("click", async () => {
+      const idx = parseInt(btn.dataset.idx, 10);
+      try {
+        await navigator.clipboard.writeText(generated[idx].secret);
+        btn.textContent = "Copied";
+        btn.classList.add("copied");
+        setTimeout(() => { btn.textContent = "Copy"; btn.classList.remove("copied"); }, 1200);
+      } catch (e) {}
+    });
+  });
+}
+
+render();
+</script>
+</body>
+  </html>
+  
